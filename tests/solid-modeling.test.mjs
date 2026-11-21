@@ -33,3 +33,12 @@ for(const [name,engine] of [['current',THREE],['legacy',LEGACY]])test(name+' ren
   mesh.geometry.dispose();materials.forEach(m=>m.dispose());
  }
 });
+test('a selected vertical drawing plane extrudes along its normal and retains its elevation',()=>{
+ const frame={u:{x:1,y:0,z:0},v:{x:0,y:0,z:1},n:{x:0,y:-1,z:0}};
+ const asset=applySolidEdit(scene,{...save,rotation:0,solid:{...save.solid,frame}}).assets[0];
+ const [mesh]=buildSolidMeshes(THREE,asset,10,8);mesh.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(mesh);
+ assert.ok(Math.abs(bounds.min.z)<1e-6);assert.ok(Math.abs(bounds.max.z-2)<1e-6);
+ assert.ok(Math.abs(bounds.max.y-bounds.min.y-2)<1e-6);
+ assert.throws(()=>buildSolidMeshes(THREE,{...asset,solidModel:{...asset.solidModel,frame:{...frame,n:frame.u}}},10,8));
+});

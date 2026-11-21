@@ -8163,10 +8163,53 @@ function mountStandaloneSchematicRenderer(container, sceneData, canvasElement, i
     raycaster.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);return true;
   };
   const pickPoint=e=>{
+    if(furnitureTool?.pickPoint)return furnitureTool.pickPoint(e);
     if(!rayFor(e))return null;
     if(wallPointsGroup.children.length){const hit=raycaster.intersectObjects(wallPointsGroup.children,true)[0];if(hit?.object.userData?.wallEditPoint)return {...hit.object.userData.wallEditPoint};}
     const p=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),new THREE.Vector3());
     return p?{x:p.x+origin.x,y:p.y+origin.y}:null;
+  };
+  let modelingPreview=null;
+  const clearModelingPreview=()=>{
+    if(!modelingPreview)return;
+    threeScene.remove(modelingPreview);modelingPreview.traverse(object=>{object.geometry?.dispose?.();for(const m of surfaceMaterialList(object.material)){m.map?.dispose?.();m.dispose?.();}});modelingPreview=null;render();
+  };
+  const pickModelingSurface=e=>{
+    if(!rayFor(e))return null;
+    const hit=meshHits().find(h=>h.face&&h.object.visible&&!h.object.userData?.nonSelectable&&!h.object.userData?.modelingPreview);
+    if(!hit)return null;
+    const n=hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize();
+    if(n.dot(raycaster.ray.direction)>0)n.negate();
+    const reference=Math.abs(n.z)>.95?new THREE.Vector3(1,0,0):new THREE.Vector3(0,0,1);
+    const u=reference.sub(n.clone().multiplyScalar(reference.dot(n))).normalize(),v=new THREE.Vector3().crossVectors(n,u).normalize();
+    const vec=p=>({x:p.x,y:p.y,z:p.z});
+    return {origin:{x:hit.point.x+origin.x,y:hit.point.y+origin.y,z:hit.point.z},frame:{u:vec(u),v:vec(v),n:vec(n)},assetId:hit.object.userData?.assetId,materialIndex:hit.face.materialIndex};
+  };
+  const pointOnModelingSurface=(e,surface)=>{
+    if(!surface||!rayFor(e))return null;
+    const p=new THREE.Vector3(surface.origin.x-origin.x,surface.origin.y-origin.y,surface.origin.z),n=new THREE.Vector3(surface.frame.n.x,surface.frame.n.y,surface.frame.n.z);
+    const hit=raycaster.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n,p),new THREE.Vector3());
+    if(!hit)return null;
+    const delta=hit.sub(p),{u,v}=surface.frame;
+    return {x:delta.x*u.x+delta.y*u.y+delta.z*u.z,y:delta.x*v.x+delta.y*v.y+delta.z*v.z};
+  };
+  const modelingDragDistance=(surface,start,e)=>{
+    const r=renderer.domElement.getBoundingClientRect(),p=new THREE.Vector3(surface.origin.x-origin.x,surface.origin.y-origin.y,surface.origin.z),n=surface.frame.n;
+    const a=p.clone().project(camera),b=p.clone().add(new THREE.Vector3(n.x,n.y,n.z)).project(camera),dx=(b.x-a.x)*r.width/2,dy=-(b.y-a.y)*r.height/2,den=dx*dx+dy*dy;
+    if(den<4)throw Error('Orbit slightly to see the extrusion direction. / نما را کمی بچرخان تا جهت حجم دیده شود.');
+    return ((e.clientX-start.x)*dx+(e.clientY-start.y)*dy)/den;
+  };
+  const showModelingPreview=(surface,points,height)=>{
+    clearModelingPreview();if(!surface||!points?.length)return;
+    modelingPreview=new THREE.Group();const {u,v}=surface.frame,o=surface.origin;
+    const world=p=>new THREE.Vector3(o.x-origin.x+u.x*p.x+v.x*p.y,o.y-origin.y+u.y*p.x+v.y*p.y,o.z+u.z*p.x+v.z*p.y);
+    const vertices=points.map(world);let geometry;
+    if(THREE.BufferGeometry?.prototype.setFromPoints){geometry=new THREE.BufferGeometry().setFromPoints(vertices);}else{geometry=new THREE.Geometry();geometry.vertices=vertices;}
+    const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xffbd35,depthTest:false}));line.renderOrder=100;modelingPreview.add(line);
+    if(points.length>=4&&Math.abs(height||0)>=.001){
+      try{for(const mesh of buildSolidMeshes(THREE,{id:'draft',xMeters:o.x,yMeters:o.y,zMeters:o.z,solidModel:{path:points.slice(0,-1),frame:surface.frame,height,materials:{sides:{kind:'glass',color:'#ffbd35'}}}},sceneData.width,sceneData.depth))modelingPreview.add(mesh);}catch{}
+    }
+    modelingPreview.traverse(object=>{object.userData={...object.userData,nonSelectable:true,modelingPreview:true};});threeScene.add(modelingPreview);render();
   };
   const clearFurniturePreview=()=>{
     const changed=furniturePreview||furniturePreviewTransforms.length;
@@ -8271,6 +8314,7 @@ function mountStandaloneSchematicRenderer(container, sceneData, canvasElement, i
       }finally{if(scale>1){renderer.setPixelRatio(ratio);renderer.setSize(logical.width,logical.height,false);}selectionGroup.visible=selectedVisible;wallPointsGroup.visible=wallPointsVisible;render();}
     },
     getCameraState:()=>({position:camera.position.toArray(),up:camera.up.toArray(),target:target.toArray()}),
+    pickModelingSurface,pointOnModelingSurface,modelingDragDistance,showModelingPreview,clearModelingPreview,
     pickSurface:e=>rayFor(e)?pickSurfaceHit(meshHits()):null,
     pickWall:e=>rayFor(e)?meshHits().find(hit=>hit.object.visible&&hit.object.userData?.wallId)?.object.userData.wallId:null,
     setFurnitureTool:tool=>{unbindFurniture.cancel();furnitureTool=tool;},
@@ -8289,7 +8333,7 @@ function mountStandaloneSchematicRenderer(container, sceneData, canvasElement, i
       if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
       window.clearTimeout(qualityTimer);
       window.removeEventListener('ventra:surface-resource',surfaceResource);
-      clearSelection();clearWallPoints();
+      clearSelection();clearWallPoints();clearModelingPreview();
       unbindFurniture();
       unbindInputs();
       unbindKitchen();

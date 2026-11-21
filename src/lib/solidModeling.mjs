@@ -49,6 +49,12 @@ export function validateSolid(input){
   if(!['top','bottom','sides',...path.map((_,i)=>`edge-${i}`)].includes(face)||!SOLID_MATERIALS[mat.kind]||!/^#[0-9a-f]{6}$/i.test(mat.color))fail('Invalid face material.');
   materials[face]={kind:mat.kind,color:mat.color};
  }
+ if(input.frame){
+  const {u,v,n}=input.frame,vectors=[u,v,n];
+  if(vectors.some(p=>!p||['x','y','z'].some(k=>!Number.isFinite(p[k]))||Math.abs(Math.hypot(p.x,p.y,p.z)-1)>1e-5))fail('Invalid drawing plane.');
+  const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+  if(Math.abs(dot(u,v))+Math.abs(dot(u,n))+Math.abs(dot(v,n))>1e-5)fail('Invalid drawing plane.');
+ }
  return {...input,path,points,height,materials};
 }
 export function applySolidEdit(scene,edit){
@@ -125,6 +131,13 @@ export function buildSolidMeshes(THREE,asset,roomWidth,roomDepth){
  }
  const mesh=new THREE.Mesh(geometry,THREE.MeshFaceMaterial?new THREE.MeshFaceMaterial(materials):materials);
  mesh.position.set(asset.xMeters-roomWidth/2,asset.yMeters-roomDepth/2,(asset.zMeters||0)+Math.min(0,solid.height));
- mesh.rotation.z=(asset.rotation||0)*Math.PI/180;mesh.castShadow=true;mesh.receiveShadow=true;
+ if(solid.frame){
+  const {u,v,n}=solid.frame,matrix=new THREE.Matrix4();
+  matrix.set(u.x,v.x,n.x,0,u.y,v.y,n.y,0,u.z,v.z,n.z,0,0,0,0,1);
+  mesh.quaternion.setFromRotationMatrix(matrix);
+  mesh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),(asset.rotation||0)*Math.PI/180));
+  mesh.position.set(asset.xMeters-roomWidth/2+u.x*cx+v.x*cy+n.x*Math.min(0,solid.height),asset.yMeters-roomDepth/2+u.y*cx+v.y*cy+n.y*Math.min(0,solid.height),(asset.zMeters||0)+u.z*cx+v.z*cy+n.z*Math.min(0,solid.height));
+ }else mesh.rotation.z=(asset.rotation||0)*Math.PI/180;
+ mesh.castShadow=true;mesh.receiveShadow=true;
  mesh.userData={assetId:asset.id,solidModel:true,ventraType:'schematic_solid',originalVentraType:asset.type,schematic:true};return [mesh];
 }
