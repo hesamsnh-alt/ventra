@@ -13,6 +13,7 @@ import {applyWallEdit,previewWallEdit,nearestEditableWall,snapWallPoint} from '@
 import {OPENING_CATALOG,applyOpeningEdit,previewOpeningEdit} from '@/lib/manualOpenings.mjs';
 import styles from './FurnitureEditorPanel.module.css';
 import ToolDrawer from './ToolDrawer';
+import SolidModelingPanel from './SolidModelingPanel';
 const words={en:{title:'Furniture studio',note:'Lightweight models · Furniture edits preserve architecture; walls have a separate editor · no BOQ changes',camera:'Camera',add:'Place selected model',select:'Select / drag furniture',top:'Top view',help:'Choose a model, then tap the floor. Desktop: drag a model onto the floor. Green = valid; red = blocked. Switch to Camera to orbit.',choose:'Furniture in scene',rotate:'Rotate 15°',color:'Apply color',replace:'Replace with selected model',remove:'Delete',undo:'Undo',saved:'Furniture saved.',busy:'Saving…'},fa:{title:'پنل مبلمان',note:'مدل‌های سبک · ویرایش مبلمان جدا از ابزار دیوار است · بدون تغییر BOQ',camera:'دوربین',add:'جای‌گذاری مدل انتخاب‌شده',select:'انتخاب / کشیدن مبلمان',top:'نمای بالا',help:'مدل را انتخاب کن و روی کف بزن. روی کامپیوتر می‌توانی مدل را روی کف بکشی. سبز: مجاز؛ قرمز: مسدود. برای چرخش به حالت دوربین برو.',choose:'مبلمان داخل مدل',rotate:'چرخش ۱۵ درجه',color:'اعمال رنگ',replace:'تعویض با مدل انتخاب‌شده',remove:'حذف',undo:'برگشت',saved:'مبلمان ذخیره شد.',busy:'در حال ذخیره…'},ar:{title:'لوحة الأثاث',note:'نماذج خفيفة · تعديل الأثاث منفصل عن محرر الجدران · دون تغيير BOQ',camera:'الكاميرا',add:'وضع النموذج المختار',select:'اختيار / سحب الأثاث',top:'منظر علوي',help:'اختر نموذجاً ثم المس الأرضية. على الحاسوب اسحب النموذج إلى الأرضية. الأخضر مسموح والأحمر محظور. اختر الكاميرا للدوران.',choose:'أثاث المشهد',rotate:'دوران ١٥°',color:'تطبيق اللون',replace:'استبدال بالنموذج المختار',remove:'حذف',undo:'تراجع',saved:'تم حفظ الأثاث.',busy:'جارٍ الحفظ…'}};
 export default function FurnitureEditorPanel({projectId,scene,getRenderer,onCommit,onCommitOpenings,onCommitWalls,getCanvasHost,onCameraMode,wallsTransparent,onToggleWalls,renderMaterials,exteriorPanel,disabled=false}){
  const {language}=useLanguage(),lang=words[language]?language:'en',t=words[lang];
@@ -23,6 +24,7 @@ export default function FurnitureEditorPanel({projectId,scene,getRenderer,onComm
  const [personalModel,setPersonalModel]=useState(null);
  const open=true;
  const [selectionOpen,setSelectionOpen]=useState(false);
+ const [solidOpen,setSolidOpen]=useState(false);
  const trayGroup=`ventra-studio-${projectId||'current'}`;
  const [mode,setMode]=useState('camera'),[catalogId,setCatalogId]=useState('sofa-modern'),[selected,setSelected]=useState(''),[color,setColor]=useState('#b4a28f'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[undoCount,setUndoCount]=useState(0);
  const [selectedIds,setSelectedIds]=useState([]),[multiSelect,setMultiSelect]=useState(false),[host,setHost]=useState(null);
@@ -98,7 +100,7 @@ export default function FurnitureEditorPanel({projectId,scene,getRenderer,onComm
  }
  useEffect(()=>{latest.current={scene,personalModel,disabled:disabled||busy,mode,catalogId,placementScale,placementAxes,newCabinetSize,selected,selectedIds,multiSelect,onCommit,onCommitOpenings,onCommitWalls,wallThickness,openingConfig,freePlacement,t,save,saveOpening,saveWall};});
  useEffect(()=>{
-  const renderer=getRenderer();if(!renderer)return;
+  const renderer=getRenderer();if(!renderer||solidOpen)return;
   renderer.setWallEditMode?.(mode==='wall-add'&&!disabled&&!busy);
   if(mode==='camera'||disabled||busy){renderer.setFurnitureTool?.(null);return;}
   const edit=(point,data,event)=>{
@@ -118,7 +120,7 @@ export default function FurnitureEditorPanel({projectId,scene,getRenderer,onComm
    commit:(point,data,moved,event)=>{const s=latest.current;if(s.disabled)return;if(s.mode==='wall-remove')return s.saveWall({kind:'remove',wallId:getRenderer()?.pickWall?.(event)||nearestEditableWall(s.scene,point)});if(s.mode==='wall-add'){if(!wallStart.current&&moved&&data?.wallDragStart)return s.saveWall({kind:'add',start:data.wallDragStart,end:point,thickness:s.wallThickness});if(!wallStart.current){wallStart.current=snapWallPoint(s.scene,point);setMessage(text('Choose the end of the wall.','انتهای دیوار را انتخاب کن.','اختر نهاية الجدار.'));return;}return s.saveWall({kind:'add',start:wallStart.current,end:point,thickness:s.wallThickness});}if(s.mode==='copy')return s.save({kind:'copy-many',snapshot:clipboard.current,point});if(s.mode==='opening')return s.saveOpening({kind:'add',...s.openingConfig,point});if(['select','rotate','resize'].includes(s.mode)&&!moved)return;const operation=edit(point,data,event);if(operation)return s.save(operation);}
   });
   return()=>{renderer.setFurnitureTool?.(null);renderer.setWallEditMode?.(false);};
- },[getRenderer,open,mode,disabled,busy]);
+ },[getRenderer,open,mode,disabled,busy,solidOpen]);
  function beginCopy(){const state=latest.current;if(state.disabled)return;try{clipboard.current=copyFurnitureSnapshot(state.scene,state.selectedIds);setMode('copy');setMessage(text('Click the floor to place the copy.','روی کف بزن تا کپی قرار بگیرد.','اضغط على الأرضية لوضع النسخة.'));}catch(e){setMessage(e.message);}}
  function closePlacement(){if(['add','opening','copy','wall-add','wall-remove'].includes(latest.current?.mode))cameraMode();}
  function cameraMode(){setMode('camera');getRenderer()?.setControlMode?.('orbit');onCameraMode?.();}
@@ -143,6 +145,7 @@ export default function FurnitureEditorPanel({projectId,scene,getRenderer,onComm
    <button type="button" aria-pressed={mode==='camera'} onClick={cameraMode}>{t.camera}</button>
    <button type="button" disabled={blocked} aria-pressed={mode==='select'} onClick={()=>setMode('select')}>{t.select}</button>
 </div>
+  <ToolDrawer title={text('Profile & solid modeling','ترسیم و حجم‌سازی','رسم ونمذجة المجسمات')} name={trayGroup} open={solidOpen} onOpen={()=>{cameraMode();setSolidOpen(true);}} onClose={()=>setSolidOpen(false)}>{solidOpen&&<SolidModelingPanel scene={scene} getRenderer={getRenderer} onCommit={onCommit} disabled={blocked} fa={lang==='fa'}/>}</ToolDrawer>
   <ToolDrawer title={text('Selection & editing','انتخاب و ویرایش','الاختيار والتحرير')} name={trayGroup} open={selectionOpen} onOpen={()=>setSelectionOpen(true)} onClose={()=>{setSelectionOpen(false);cameraMode();}}>
     <p className={styles.hint}>{text('Select an object, then move, rotate, resize or change its color. Surface materials are in this same panel.','وسیله را انتخاب کن؛ سپس جابه‌جایی، چرخش، اندازه و رنگ را تغییر بده. متریال سطح هم در همین پنل است.','اختر عنصراً ثم حرّكه أو دوّره أو غيّر حجمه ولونه. خامات الأسطح في هذه اللوحة أيضاً.')}</p>
     <div className={styles.tools}>

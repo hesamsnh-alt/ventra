@@ -14,6 +14,7 @@ import {assertOpeningOnlyEdit} from '@/lib/manualOpenings.mjs';
 import {assertWallOnlyEdit} from '@/lib/manualWalls.mjs';
 import ExteriorDesignPanel from './ExteriorDesignPanel';
 import {assertExteriorOnlyEdit,buildExteriorDesignMeshes} from '@/lib/exteriorDesign.mjs';
+import {buildSolidMeshes} from '@/lib/solidModeling.mjs';
 import FurnitureEditorPanel from "./FurnitureEditorPanel";
 import WalkthroughPanel from './WalkthroughPanel';
 import {createWalkthrough} from '@/lib/walkthroughControls.mjs';
@@ -5600,6 +5601,7 @@ function ventraTelevisionMeshes(THREE,w,d,h,variant,color){
 }
 
 function buildSchematicAssetMeshes({ THREE, asset, palette, roomWidth, roomDepth, interactiveKitchen = false, kitchenFixtures }) {
+  if(asset.solidModel)return buildSolidMeshes(THREE,asset,roomWidth,roomDepth);
   const meshes = [];
   const base=asset.renderingBaseDimensions;
   const ratios=base?['width','depth','height'].map(key=>asset[key]/base[key]):[];
