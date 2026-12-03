@@ -1,4 +1,44 @@
 {
+  "View Sample Takeoff": {
+    "fa": "مشاهده نمونهٔ متره",
+    "ar": "عرض عينة حصر الكميات"
+  },
+  "Request a Pilot": {
+    "fa": "درخواست پایلوت",
+    "ar": "طلب تجربة"
+  },
+  "Fit-out takeoff pilot": {
+    "fa": "پایلوت مترهٔ فیت‌اوت",
+    "ar": "تجربة حصر كميات التشطيبات"
+  },
+  "Review an illustrative flooring and ceiling takeoff, then tell us about one drawing you would like to evaluate. Please leave out confidential project details.": {
+    "fa": "نمونهٔ مترهٔ کف و سقف را ببینید و دربارهٔ یک پلان مناسب برای بررسی بنویسید. لطفاً جزئیات محرمانهٔ پروژه را وارد نکنید.",
+    "ar": "اطّلع على مثال لحصر كميات الأرضيات والأسقف، ثم أخبرنا عن مخطط واحد تريد تقييمه. يرجى عدم إدخال تفاصيل المشروع السرية."
+  },
+  "Work email": {
+    "fa": "ایمیل کاری",
+    "ar": "البريد الإلكتروني للعمل"
+  },
+  "Pilot scope": {
+    "fa": "محدودهٔ پایلوت",
+    "ar": "نطاق التجربة"
+  },
+  "Send request": {
+    "fa": "ارسال درخواست",
+    "ar": "إرسال الطلب"
+  },
+  "Sending…": {
+    "fa": "در حال ارسال…",
+    "ar": "جارٍ الإرسال…"
+  },
+  "Your pilot request was received.": {
+    "fa": "درخواست پایلوت دریافت شد.",
+    "ar": "تم استلام طلب التجربة."
+  },
+  "Your request could not be sent. Please try again.": {
+    "fa": "ارسال درخواست موفق نبود. دوباره امتحان کنید.",
+    "ar": "تعذّر إرسال الطلب. يرجى المحاولة مجددًا."
+  },
   "Dashboard": {
     "fa": "داشبورد",
     "ar": "لوحة التحكم"

@@ -1,0 +1,30 @@
+.form {
+  display: grid;
+  gap: 1rem;
+  max-width: 32rem;
+  margin-block: 1.5rem;
+}
+
+.form label {
+  display: grid;
+  gap: .4rem;
+}
+
+.form input:not([type="hidden"]),
+.form textarea {
+  width: 100%;
+  padding: .7rem;
+  border: 1px solid #687280;
+  border-radius: .5rem;
+  background: #111923;
+  color: #fff;
+}
+
+.form button {
+  justify-self: start;
+  padding: .65rem 1rem;
+  border-radius: .5rem;
+  background: #ffd400;
+  color: #111;
+  font-weight: 700;
+}

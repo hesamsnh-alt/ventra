@@ -2,8 +2,7 @@
 import LocalizedLink from "@/app/components/i18n/LocalizedLink";
 
 import LocalizedElement, {OriginalText} from "@/app/components/i18n/LocalizedElement";
-import Link from "next/link";
-import { ArrowUpRight, Play } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import "./Hero.css";
 
 export default function Hero() {
@@ -28,17 +27,12 @@ export default function Hero() {
         </LocalizedElement>
 
         <LocalizedElement as="div" className="hero-actions">
-          <LocalizedLink  href="/pricing" className="hero-primary-btn">
-            View Plans
-            <ArrowUpRight size={18} />
-          </LocalizedLink>
-
-          <LocalizedLink  href="/resources" className="hero-secondary-btn">
-            <LocalizedElement as="span" className="hero-play-icon">
-              <Play size={15} fill="currentColor" />
-            </LocalizedElement>
-
-            See the Workflow
+          <LocalizedElement as="a" href="/Ventra-One-Room-Takeoff.pdf" className="hero-primary-btn">
+            View Sample Takeoff
+            <ArrowUpRight size={18} aria-hidden="true" />
+          </LocalizedElement>
+          <LocalizedLink href="/fit-out-pilot" className="hero-secondary-btn">
+            Request a Pilot
           </LocalizedLink>
         </LocalizedElement>
 
