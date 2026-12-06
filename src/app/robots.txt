@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://charming-starship-05ddae.netlify.app/sitemap.xml
