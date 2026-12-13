@@ -6,8 +6,12 @@ import DemoClient from "./DemoClient";
 import "./demo.css";
 
 export const metadata = {
-  title: "Ventra | Product demo",
-  description: "A guided product demo of Ventra construction intelligence.",
+  title: "Fit-Out Estimating Demo for UAE Teams | Ventra",
+  description:
+    "Explore Ventra’s sample workflow for reviewing drawings, checking BOQ quantities and discussing unit rates. Request a free demo for your fit-out team.",
+  alternates: {
+    canonical: "https://charming-starship-05ddae.netlify.app/demo",
+  },
 };
 
 export default function DemoPage() {
