@@ -5,6 +5,9 @@ import PilotForm from "./PilotForm";
 export const metadata = {
   title: "Fit-Out Quantity Takeoff Sample & Pilot | Ventra",
   description: "View an illustrative flooring and ceiling takeoff PDF and request a one-drawing pilot for your fit-out estimating team.",
+  alternates: {
+    canonical: "https://charming-starship-05ddae.netlify.app/fit-out-pilot",
+  },
 };
 
 export default function FitOutPilotPage() {
