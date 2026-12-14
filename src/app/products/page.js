@@ -98,6 +98,10 @@ export default function ProductsPage() {
             <ArrowRight size={18} />
           </LocalizedLink>
 
+          <LocalizedLink href="/demo" className="vt-products__secondary">
+            View Fit-Out Estimating Demo
+          </LocalizedLink>
+
           <LocalizedLink  href="/dashboard" className="vt-products__secondary">
             Open Dashboard
           </LocalizedLink>
