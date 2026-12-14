@@ -17,6 +17,12 @@ import {
 
 import "./Products.css";
 
+export const metadata = {
+  title: "Fit-Out Estimating & BOQ Tools | Ventra Products",
+  description:
+    "Explore Ventra tools for UAE fit-out teams. Review drawings, work with editable bills of quantities, and organise estimates and project documents.",
+};
+
 const products = [
   {
     icon: Brain,
