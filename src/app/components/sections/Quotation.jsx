@@ -1,5 +1,7 @@
 
 import LocalizedElement, {OriginalText} from "@/app/components/i18n/LocalizedElement";
+import LocalizedLink from "@/app/components/i18n/LocalizedLink";
+
 export default function Quotation() {
   return (
     <LocalizedElement as="section" className="bg-[#070B14] py-24 text-white">
@@ -16,6 +18,13 @@ export default function Quotation() {
           <LocalizedElement as="p" className="mt-5 max-w-2xl text-slate-400">
             Add your own unit prices, labour cost, profit and VAT. Ventra will calculate totals and prepare a clean quotation.
           </LocalizedElement>
+
+          <LocalizedLink
+            href="/resources"
+            className="mt-5 inline-block text-blue-300 underline underline-offset-4 hover:text-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+          >
+            See the drawing-to-quotation workflow
+          </LocalizedLink>
         </LocalizedElement>
       </LocalizedElement>
     </LocalizedElement>
