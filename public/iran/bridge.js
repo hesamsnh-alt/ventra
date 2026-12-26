@@ -36,7 +36,7 @@ async function api(op,a={}){
  py.globals.set('input_ir',JSON.stringify({op,id:p?.id,...a}))
  const result=JSON.parse(py.runPython('run_ir(input_ir)'))
  if(result.error){alert(result.error);throw Error('input')}
- if(!saved||['new','save','approve'].includes(op)||a.confirm){
+ if(!saved||['new','save','approve','record','document'].includes(op)||a.confirm){
  const bytes=py.FS.readFile('iran.local.sqlite')
  await disk('readwrite',s=>s.put(bytes,'db'))
  }

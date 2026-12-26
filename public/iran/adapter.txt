@@ -21,3 +21,61 @@ def run_ir(raw):
             return dump(dict(value=action(db,json.loads(raw))))
     except Exception as e:
         return dump(dict(error=str(e) if type(e)==ValueError else 'داده نامعتبر یا تکراری'))
+
+original_action=action
+def action(db,a,owner=owner):
+    op=a['op']
+    if op not in ('record','records','measure','document'):
+        return original_action(db,a,owner)
+    pr=Project(db,owner,a['id'])
+    def records():
+        return [dict(seq=i,kind=k,**json.loads(body)) for i,k,body in db.execute('SELECT seq,kind,body FROM ir_register WHERE project=? ORDER BY seq DESC',(pr.key,))]
+    if op=='records':return records()
+    if op=='measure':
+        dims=[number(n) for n in a['dims']]
+        require(len(dims) in (1,2,3))
+        q=D(1)
+        for d in dims:q*=d
+        count=number(a['count'],places=0)
+        q=q*count-number(a['deduct'],True)
+        require(q>0,'کسورات از مقدار ناخالص بیشتر است')
+        return dict(q=format(q,'f'),unit=['','m','m2','m3'][len(dims)])
+    k=a['kind']
+    if op=='document':
+        require(k in ('پیشنهاد قیمت','پیش‌فاکتور','صورت‌وضعیت'))
+        ix=int(a['version'])
+        reports=pr.events('snapshot')
+        require(0<=ix<len(reports))
+        report=reports[ix]
+        require(report['total'] is not None,'برآورد ناقص است')
+        require(a['party'].strip() and a['ref'].strip())
+        area=number(a['area']) if a['area'] else None
+        payload=dict(day=date(a['day']).isoformat(),title=a['party'],note=a['ref'],version=ix,amount=report['total'],area=str(area) if area else None,per=money(D(report['total'])/area) if area else None)
+        if k=='صورت‌وضعیت':
+            pct=number(a['pct'],True)
+            require(pct<=100)
+            payload.update(pct=str(pct),amount=money(D(report['total'])*pct/100))
+    else:
+        require(k in ['مشخصات پروژه','وظیفه','پیشرفت','گزارش روزانه','نقشه','عکس','مدرک','مصالح','هزینه','پرداخت','بودجه','اتاق'])
+        require(a['title'].strip() and len(a['title'])<=150 and len(a['note'])<=4000)
+        payload=dict(title=a['title'],note=a['note'],day=date(a['day']).isoformat())
+        if k in ['هزینه','پرداخت','بودجه']:
+            payload.update(amount=irr(a['value'],pr.p['display']))
+        if k=='پیشرفت':
+            pct=number(a['value'],True)
+            require(pct<=100)
+            payload.update(pct=str(pct))
+        if k=='اتاق':
+            dims=[number(x) for x in a['dims']]
+            require(len(dims)==3 and max(dims)<1000)
+            l,w,h=dims
+            payload.update(dims=list(map(str,dims)),floor=str(l*w),walls=str(2*(l+w)*h),volume=str(l*w*h))
+        if a.get('file'):
+            require(k in ('نقشه','عکس','مدرک') and len(a['file'])<=2800000)
+            raw=base64.b64decode(a['file'],validate=True)
+            mime=next((m for sig,m in [(b'%PDF-','application/pdf'),(b'\xff\xd8\xff','image/jpeg'),(b'\x89PNG\r\n\x1a\n','image/png')] if raw.startswith(sig)),None)
+            require(mime,'فقط PDF و تصویر PNG یا JPEG')
+            payload.update(file=a['file'],mime=mime)
+    with db:
+        db.execute('INSERT INTO ir_register(project,kind,body) VALUES(?,?,?)',(pr.key,k,dump(payload)))
+    return records()
