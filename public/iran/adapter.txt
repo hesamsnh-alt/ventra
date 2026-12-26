@@ -1,0 +1,23 @@
+import sys,os,base64
+sys.path.insert(0,os.getcwd())
+from costs import *
+owner="local-preview"
+def action(db,a,owner=owner):
+    op=a['op']
+    if op=='start':
+        return dict(**C,projects=[dict(id=k,**json.loads(p)) for k,p in db.execute('select id,profile from projects where owner=? order by rowid desc',(owner,))])
+    if op=='new':return Project.create(db,owner,**a['profile'])
+    p=Project(db,owner,a['id'])
+    if op=='preview':
+        rows=a['rows'] if 'rows' in a else parse_file(base64.b64decode(a['data'],validate=True),a['xlsx'])
+        return p.preview(rows,a.get('confirm'))
+    if op=='approve':p.approve(a['key'],a['review'])
+    if op=='save':return p.estimate(a['lines'],a['fees'],True)
+    return dict(stage=[dict(row=r,key=digest(r)) for r in p.events('stage')],approved=p.events('approved'),snapshots=p.events('snapshot'))
+
+def run_ir(raw):
+    try:
+        with closing(connect(initialize=False)) as db:
+            return dump(dict(value=action(db,json.loads(raw))))
+    except Exception as e:
+        return dump(dict(error=str(e) if type(e)==ValueError else 'داده نامعتبر یا تکراری'))

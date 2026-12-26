@@ -1,0 +1,75 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ونترا | بانک قیمت ایران</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#eff3f4;color:#143543;font:15px/1.9 Tahoma,Arial;max-width:1240px;padding:20px}header,section,article{border-radius:16px;padding:18px;margin-bottom:14px;background:white}header{background:#103743;color:white;display:flex;align-items:center;justify-content:space-between}b,a{color:#007970}header b{color:#94e5d3;letter-spacing:3px}h1,h3,p{margin:0 0 6px}h1{font-size:24px}input,select,button{font:inherit;border:1px solid #cadae0;border-radius:8px;padding:5px 10px;max-width:100%;margin:3px;background:#f9fbfb;color:inherit}button{background:#007369;color:white;cursor:pointer;border:none;padding:7px 15px}summary{cursor:pointer;font-weight:bold}small{color:#546b78;display:block}#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}article{margin:0;overflow-wrap:anywhere;border-top:3px solid #97d5c8}em{font-style:normal;color:#a14b24}pre{white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;max-height:280px;overflow:auto}label{display:inline-block}#info{background:#dff3ec;padding:10px;border-radius:8px}dialog{max-width:94%;border:0;border-radius:16px;color:inherit}#report{overflow-wrap:anywhere}@media(max-width:550px){body{padding:9px}header,section{padding:12px}h1{font-size:19px}input,select{width:96%}label{width:100%}}@media print{body>*:not(#report),button{display:none}}
+</style>
+<header><div><h1>بانک قیمت ایران</h1>متره و برآورد · پیش‌نمایش تک‌دستگاهی</div><b>VENTRA</b></header><section><span id="statusIR">در حال بارگیری SQLite …</span> <button id="backupIR" disabled>پشتیبان SQLite</button></section><main id="mainIR" hidden>
+<section><select id="projects"></select><details id="newBox"><summary>ایجاد پروژه ایران</summary>
+<select id="city"></select><input type="date" id="basis"><select id="mode"><option value="market">بازار آزاد</option><option value="official">فهرست بهای رسمی</option></select><select id="contract"><option value="private">خصوصی</option><option value="public">پیمان عمومی</option></select><select id="display"><option value="IRR">ریال</option><option value="TOMAN">تومان</option></select><button id="create">ایجاد پروژه</button></details><div id="info"></div></section>
+<section id="work" hidden><details><summary>ثبت استعلام یا ورود فایل CSV و Excel</summary><p>همه نرخ‌های ورودی به ریال صحیح هستند. مشخصات کالا، شهر، مالیات و حمل را بررسی کنید.</p><div id="manual">
+<select id="item"></select><input id="rate" placeholder="نرخ واحد به ریال"><input type="date" id="day"><input id="source" placeholder="مرجع و تأمین‌کننده"><input id="scope" placeholder="شرح شمول و مشخصات"><input id="reason" placeholder="دلیل انتخاب"><select id="tax"><option value="">مالیات</option><option value="included">با مالیات</option><option value="excluded">بدون مالیات</option><option value="exempt">معاف</option></select><select id="delivery"><option value="">حمل</option><option value="included">با حمل</option><option value="excluded">بدون حمل</option><option value="na">نامرتبط</option></select><button id="check">پیش‌نمایش نرخ</button></div>
+<input type="file" id="file" accept=".xlsx,.csv"><button id="load">پیش‌نمایش فایل</button></details><div id="stage"></div>
+<details id="boq"><summary>متره و برآورد پروژه</summary><select id="choice"></select><input id="qty" placeholder="مقدار در واحد ردیف"><input id="evidence" placeholder="مرجع متره یا نقشه"><button id="add">افزودن</button><div id="lines"></div><p>مبالغ جانبی به ریال برای کل پروژه‌اند. خانه خالی یعنی نامشخص. هزینه‌های مشمول نرخ را دوباره وارد نکنید.</p><div id="fees"></div><button id="save">ثبت نسخه برآورد</button><select id="history"></select></details></section>
+<section id="report" hidden></section>
+<section id="filters"><input id="q" placeholder="نام، برند، مشخصات یا کد"><select id="area"></select><select id="cat"></select><select id="unit"></select><input type="date" id="when" title="تاریخ نرخ"><select id="currency"><option value="IRR">ریال</option><option value="TOMAN">تومان</option></select><p id="count"></p><small>قیمت‌ها از بسته پژوهشی وارد شده‌اند. هیچ‌کدام بدون تأیید به پروژه اختصاص نمی‌یابند.</small></section>
+<div id="list"></div>
+<dialog id="dialog"><h3>بررسی پیش از ثبت موقت</h3><pre id="preview"></pre><button id="confirm">ثبت برای بررسی</button><button onclick="this.parentElement.close()">انصراف</button></dialog>
+</main><script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script><script>
+const $=id=>document.getElementById(id),v=id=>$(id).value,esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),opt=(k,t)=>'<option value="'+esc(k)+'">'+esc(t)+'</option>',fa=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fa-IR'):'بدون تاریخ'
+let data,p,state,lines=[],items,options,regions
+const feeNames={tax:'مالیات',delivery:'حمل',overhead:'سربار',waste:'پرتی',profit:'سود',discount:'تخفیف'}
+const amount=(n,c=v('currency'))=>{if(n==null)return 'نیازمند استعلام';let x=BigInt(n);return c==='IRR'?x.toLocaleString('fa')+' ریال':(x/10n).toLocaleString('fa')+(x%10n?'٫'+(x%10n).toLocaleString('fa'):'')+' تومان'}
+async function start(id){
+data=await api('start');items=Object.values(data.items);regions=Object.fromEntries(data.regions.map(r=>[r.city,r.province_fa+' / '+r.city_fa]))
+$('city').innerHTML=Object.entries(regions).map(([k,t])=>opt(k,t)).join('')
+$('area').innerHTML=opt('','همه مناطق')+opt('-','نامشخص')+$('city').innerHTML
+$('item').innerHTML=items.map(i=>opt(i.code,i.name_fa+' · '+i.unit)).join('')
+for(let [id,k,title] of [['cat','category','همه دسته‌ها'],['unit','unit','همه واحدها']])$(id).innerHTML=opt('',title)+[...new Set(items.map(i=>i[k]))].map(x=>opt(x,x)).join('')
+$('projects').innerHTML=opt('','مرور بانک ایران')+data.projects.map(r=>opt(r.id,regions[r.city]+' · '+fa(r.basis)+' · '+r.id.slice(0,6))).join('')
+$('projects').value=id||'';await selectProject()
+}
+$('basis').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tehran'})
+$('create').onclick=async()=>start(await api('new',{profile:Object.fromEntries(['city','basis','mode','contract','display'].map(k=>[k,v(k)]))}))
+$('projects').onchange=selectProject
+async function selectProject(){
+p=data.projects.find(r=>r.id===v('projects'));lines=[];$('lines').innerHTML='';$('work').hidden=!p;$('report').hidden=true;$('newBox').open=false
+$('info').textContent=p?[regions[p.city],fa(p.basis),p.mode==='market'?'بازار آزاد':'فهرست رسمی',p.contract==='public'?'عمومی':'خصوصی',p.display==='IRR'?'ریال':'تومان'].join(' • '):'۲۴۵ قلم  |  ۱۱۴ مشاهده قیمت  |  ۱۳۱ قلم بدون نرخ  |  ۳۱ استان'
+$('fees').innerHTML=Object.entries(feeNames).map(([k,t])=>'<label>'+t+'<input id="fee'+k+'" size="9"></label>').join('')
+if(p){$('currency').value=p.display;$('day').value=p.basis;$('manual').hidden=p.mode!=='market';await refresh()}
+render()
+}
+async function refresh(){
+state=await api('read')
+$('stage').innerHTML=state.stage.filter(x=>!state.approved.some(a=>a.version===x.key)).map(x=>'<details><summary>'+esc(x.row.code)+' · '+amount(x.row.rate||null)+'</summary><pre>'+esc(JSON.stringify(x.row,null,2))+'</pre>'+(x.row.rate?'<button onclick="approve(\''+x.key+'\')">تأیید مهندس</button>':'')+'</details>').join('')
+options=state.approved.slice().reverse().map(r=>({code:r.code,unit:r.unit,kind:r.discipline?'operation':data.items[r.code].kind,version:r.version,label:(r.description||data.items[r.code].name_fa)+' · '+r.unit+' · '+amount(r.rate,p.display)+' · '+r.source+' · '+(r.rate_date||r.year)}))
+if(p.mode==='market')options.push(...items.map(i=>({code:i.code,unit:i.unit,kind:i.kind,label:i.name_fa+' · '+i.unit+' · بدون نرخ'})))
+$('choice').innerHTML=options.map((x,i)=>opt(i,x.label)).join('')
+$('history').innerHTML=opt('','نسخه‌های قبلی')+state.snapshots.map((r,i)=>opt(i,'نسخه '+(i+1))).join('')
+}
+async function approve(key){let review=prompt('مستند بررسی مشخصات، شمول، تاریخ و اعتبار منبع');if(review){await api('approve',{key,review});await refresh()}}
+async function preview(a){let r=await api('preview',a);$('preview').textContent=JSON.stringify({entries:r.entries,comparison:r.comparison,duplicates:r.duplicates},null,2);$('dialog').showModal();$('confirm').onclick=async()=>{await api('preview',{...a,confirm:r.token});$('dialog').close();await refresh()}}
+$('check').onclick=()=>preview({rows:[{code:v('item'),country:'IR',currency:'IRR',unit:data.items[v('item')].unit,city:p.city,rate_date:v('day'),...Object.fromEntries(['source','scope','reason','rate','tax','delivery'].map(k=>[k,v(k)]))}]})
+$('load').onclick=()=>{let f=$('file').files[0];if(!f||f.size>2800000)return alert('فایل کوچک‌تر از ۲٫۸ مگابایت انتخاب کنید');let reader=new FileReader();reader.onload=()=>preview({data:reader.result.split(',')[1],xlsx:/\.xlsx$/i.test(f.name)});reader.readAsDataURL(f)}
+$('add').onclick=()=>{let x=options[v('choice')];if(x&&v('qty')&&v('evidence')){lines.push({...x,quantity:v('qty'),evidence:v('evidence')});draw()}}
+function draw(){$('lines').innerHTML=lines.map((x,i)=>'<p>'+esc(x.label)+' × '+esc(x.quantity)+' · '+esc(x.evidence)+' <button onclick="lines.splice('+i+',1);draw()">حذف</button></p>').join('')}
+$('save').onclick=async()=>{report(await api('save',{lines,fees:Object.fromEntries(Object.keys(feeNames).map(k=>[k,v('fee'+k)]))}));await refresh()}
+$('history').onchange=()=>{if(v('history'))report(state.snapshots[v('history')])}
+function report(r){
+let m=x=>amount(x,r.profile.display),rows=[['کد','شرح','مرجع متره','مقدار','واحد','نرخ','مبلغ','منبع','تاریخ یا سال','شمول','تأیید'],...r.lines.map(x=>[x.input.code,x.name,x.input.evidence,x.billed,x.unit,m(x.rate?.rate),m(x.amount),x.rate?.source,x.rate?.rate_date||x.rate?.year,x.rate?.scope,x.rate?.review]),['جمع مستقیم',m(r.subtotal)],...Object.entries(r.fees).map(([k,x])=>[feeNames[k],m(x)]),['جمع کل',r.total===null?'ناقص':m(r.total)]]
+rows.unshift(['برآورد ایران',regions[p.city],fa(p.basis),p.id])
+$('report').hidden=false;$('report').innerHTML=rows.map(a=>'<div>'+esc(a.join('  ·  '))+'</div>').join('')+'<button id="export">خروجی CSV</button><button onclick="print()">چاپ / PDF</button>'
+$('export').onclick=()=>{let a=document.createElement('a');a.download='Ventra-IR.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(x=>'"'+String(x??'').replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')]));a.click()}
+}
+function render(){
+let official=p?.mode==='official';$('filters').hidden=official
+if(official){$('list').innerHTML=data.sources.filter(s=>s.kind==='official_schedule_mirror').map(s=>'<article><a target="_blank" rel="noreferrer" href="'+esc(s.url)+'">'+esc(s.name)+'</a><p>فقط مرجع تاریخی · ورود ردیف مستند و تأیید جداگانه لازم است.</p></article>').join('');return}
+let norm=x=>x.toLowerCase().replaceAll('ي','ی').replaceAll('ك','ک').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s‌]/g,'')
+let shown=items.filter(i=>norm([i.code,i.name_fa,i.name_en,i.specification].join(' ')).includes(norm(v('q')))&&(!v('cat')||i.category===v('cat'))&&(!v('unit')||i.unit===v('unit'))&&(!(v('area')||v('when'))||i.offers.some(o=>(!v('area')||(o.city||'-')===v('area'))&&(!v('when')||o.rate_date===v('when')))))
+$('count').textContent=shown.length.toLocaleString('fa')+' قلم'
+$('list').innerHTML=shown.map(i=>'<article><small dir="ltr">'+esc(i.code)+' / '+esc(i.unit)+'</small><h3>'+esc(i.name_fa)+'</h3><small>'+esc(i.name_en)+'</small>'+ (i.offers.map(o=>{
+let s=data.sources.find(x=>x.source_id===o.source_id),age=(Date.parse(p?.basis||v('basis'))-Date.parse(o.rate_date))/86400000
+let status=age<0?'پس از تاریخ مبنا':age>(['structure','electrical'].includes(i.category)||i.name_fa.includes('سیمان')?7:30)?'قدیمی - استعلام':o.status==='observed'?'مشاهده‌شده · تأیید لازم':o.status==='reference_only'?'فقط مرجع':'نیازمند استعلام'
+return '<p><b>'+(o.rate_irr?amount(o.rate_irr):amount(o.low_irr)+' تا '+amount(o.high_irr))+'</b> / '+esc(o.unit)+'</p>'+esc(regions[o.city]||'شهر نامشخص')+' · '+fa(o.rate_date)+'<br><em>'+status+(p&&p.city!==o.city?' · خارج از شهر پروژه':'')+'</em><br><a target="_blank" rel="noreferrer" href="'+esc(s.url)+'">'+esc(s.name)+'</a><small>'+esc([o.scope,o.tax_status,o.delivery_basis].join(' / '))+'</small>'}).join('')||'<em>نیازمند استعلام</em>')+(p?'<button onclick="pick(\''+i.code+'\')">ثبت استعلام جدید</button>':'')+'</article>').join('')
+}
+function pick(code){$('item').value=code;for(let k of ['source','rate','reason','scope','tax','delivery'])$(k).value='';$('manual').parentElement.open=true;$('rate').focus()}
+$('filters').oninput=render;
+</script><script src="/iran/bridge.js"></script></html>

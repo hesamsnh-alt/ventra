@@ -1,0 +1,240 @@
+"""Ventra IR. All money is passed as strings in IRR. No remote db clients."""
+import datetime as dt
+import csv, io, json, sqlite3, re, hashlib
+from pathlib import Path
+from decimal import Decimal as D, ROUND_HALF_UP, getcontext
+from uuid import uuid4
+from contextlib import closing
+
+getcontext().prec = 80
+ROOT = Path(__file__).resolve().parent
+SEED = ROOT / 'Ventra-IR.sqlite'
+def require(ok, reason='ورودی نامعتبر'):
+    if not ok: raise ValueError(reason)
+
+def digits(v):
+    return str(v).strip().translate(str.maketrans('۱۲۳۴۵۶۷۸۹۰١٢٣٤٥٦٧٨٩٠٫','12345678901234567890.'))
+
+def number(v, zero=False, places=6):
+    s = digits(v)
+    require(re.fullmatch(r'[0-9]{1,24}'+(r'(?:\.[0-9]{1,%s})?'%places if places else ''),s), 'عدد نامعتبر')
+    n = D(s)
+    require(n > 0 or zero, 'عدد باید مثبت باشد')
+    return n
+
+def irr(v, currency):
+    require(currency in ('TOMAN','IRR'),'ارز غیرمجاز')
+    n = number(v,places=1 if currency=='TOMAN' else 0) * (10 if currency=='TOMAN' else 1)
+    require(n < 10**24)
+    return str(int(n))
+
+def money(n):
+    return str(n.quantize(D('1'),rounding=ROUND_HALF_UP))
+
+def measure(q, unit, item, kind, *, thickness=None, document='', by_meter=False):
+    require(item['kind']==kind,'نوع ردیف مغایر است')
+    q=number(q,places=18)
+    base=item['unit']
+    if unit==base: return q
+    mass={'kg':1,'tonne':1000,'bag25':25,'bag50':50}
+    if unit in mass and base in mass and ('kg' in (unit,base) or 'tonne' in (unit,base)):
+        n=q*mass[unit]/mass[base]
+        if base.startswith('bag'): return n.to_integral_value(rounding='ROUND_CEILING')
+        return n
+    if unit=='m' and base=='length4m':
+        require(document.strip(),'شرایط خرید شاخه لازم است')
+        return q/4 if by_meter else (q/4).to_integral_value(rounding='ROUND_CEILING')
+    if unit=='m2' and base=='m3' and document.strip(): return q*number(thickness)
+    raise ValueError('واحد ناسازگار')
+
+def date(s):
+    d=dt.date.fromisoformat(digits(s))
+    require(d.isoformat()==digits(s))
+    return d
+
+def freshness(item, ref, fast=7, normal=30):
+    if not item.get('rate_date'): return 'undated'
+    age=(date(ref)-date(item['rate_date'])).days
+    if age<0: return 'future'
+    if age>(fast if item.get('category') in ('structure','electrical') or 'سیمان' in item.get('name_fa','') else normal): return 'old'
+    return 'fresh'
+
+def dump(x):
+    return json.dumps(x,sort_keys=True,ensure_ascii=False,separators=(',',':'))
+
+def digest(x):
+    return hashlib.sha256(dump(x).encode()).hexdigest()
+
+def catalog():
+    with closing(sqlite3.connect(str(SEED))) as c:
+        c.row_factory=sqlite3.Row
+        def rows(sql):return [dict(r) for r in c.execute(sql)]
+        items={r['code']:dict(r,offers=[]) for r in rows('SELECT * FROM catalog')}
+        for r in rows('SELECT * FROM price_observations'):
+            require(r['country']=='IR' and r['currency']=='IRR' and r['unit']==items[r['code']]['unit'])
+            for k in ('rate_irr','low_irr','high_irr','raw_value','raw_low','raw_high'):
+                if r[k]!=None: r[k]=str(r[k])
+            items[r['code']]['offers'].append(r)
+        return dict(items=items,regions=rows('SELECT * FROM regions'),sources=rows('SELECT * FROM sources'))
+
+C=catalog()
+FIELDS='country,currency,code,unit,city,rate_date,rate,source,scope,tax,delivery,reason'.split(',')
+OFFICIAL='country,currency,discipline,year,circular,chapter,code,unit,description,rate,page,source,scope,rules'.split(',')
+def parse_file(data,xlsx=False):
+    if xlsx:
+        from openpyxl import load_workbook
+        from zipfile import ZipFile
+        with ZipFile(io.BytesIO(data)) as z:
+            require(sum(i.file_size for i in z.infolist())<10000000)
+        book=load_workbook(io.BytesIO(data), read_only=True,keep_links=False)
+        require(len(book.worksheets)==1)
+        rows=[]
+        for row in book.active.iter_rows():
+            require(len(rows)<3001 and len(row)<=20 and all(c.data_type!='f' for c in row))
+            rows.append(['' if c.value is None else str(c.value) for c in row])
+        book.close()
+    else:
+        rows=list(csv.reader(io.StringIO(data.decode('utf-8-sig')),strict=True))
+    require(1<len(rows)<=3001 and rows[0] in (FIELDS,OFFICIAL),'ستون‌های فایل نامعتبرند')
+    require(all(len(r)==len(rows[0]) for r in rows))
+    return [dict(zip(rows[0],r)) for r in rows[1:]]
+
+def connect(folder=ROOT,initialize=True):
+    p=Path(folder).resolve()/'iran.local.sqlite'
+    require(not p.is_symlink())
+    if not p.exists():
+        require(initialize,"Missing IR volume")
+        import shutil
+        with p.open('xb') as f, SEED.open('rb') as src: shutil.copyfileobj(src,f)
+    db=sqlite3.connect(str(p))
+    db.row_factory=sqlite3.Row
+    require(db.execute('pragma application_id').fetchone()[0]==1230127665 and tuple(db.execute('select country,currency from identity').fetchone())==('IR','IRR'),'wrong database')
+    db.execute('PRAGMA foreign_keys=ON')
+    def guard(op,table,*args):
+        if op in (sqlite3.SQLITE_ATTACH,sqlite3.SQLITE_DETACH,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE) or (op==sqlite3.SQLITE_INSERT and table not in ('projects','events')):return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+    db.set_authorizer(guard)
+    return db
+
+class Project:
+    @staticmethod
+    def create(db,owner,city,basis,mode,contract,display):
+        require(owner and city in [r['city'] for r in C['regions']] and mode in ('market','official') and contract in ('private','public') and display in ('IRR','TOMAN'))
+        key=uuid4().hex
+        with db:
+            db.execute('insert into projects(id,owner,profile) values(?,?,?)',(key,owner,dump(dict(country='IR',city=city,basis=date(basis).isoformat(),mode=mode,contract=contract,display=display))))
+        return key
+
+    def __init__(self,db,owner,key):
+        row=db.execute('select profile from projects where owner=? and id=?',(owner,key)).fetchone()
+        require(owner and row,'دسترسی مجاز نیست')
+        self.p=json.loads(row[0])
+        require(self.p['country']=='IR')
+        self.db,self.key=db,key
+
+    def events(self,kind):
+        return [json.loads(r[0]) for r in self.db.execute('select payload from events where project=? and type=? order by rowid',(self.key,kind))]
+
+    def add(self,kind,key,row):
+        self.db.execute('insert into events(project,type,id,payload) values(?,?,?,?)',(self.key,kind,key,dump(row)))
+
+    def preview(self,rows,confirm=None):
+        official=self.p['mode']=='official'
+        fields=OFFICIAL if official else FIELDS
+        entries=[]
+        conflicts=[]
+        seen=set()
+        prior={(r['year'],r['discipline'],r['circular'],r['code']):r for r in self.events('stage') if official}
+        existing={digest(r) for r in self.events('stage')}
+        rates={r['code']:r for r in self.events('approved')}
+        require(0<len(rows)<=3000)
+        for i,row in enumerate(rows,2):
+            require(set(row)==set(fields) and all(isinstance(v,str) and (v.strip() or (official and k=='rate')) for k,v in row.items()),f'ردیف {i} ناقص است')
+            r={k:v.strip() for k,v in row.items()}
+            require(r['country']=='IR' and r['currency']=='IRR',f'کشور یا ارز ردیف {i} نامعتبر است')
+            code=r['code']
+            if official:
+                require(r['discipline'] in ('civil','mechanical','electrical') and re.fullmatch('[0-9]{6}',digits(code)) and re.fullmatch('1[34][0-9]{2}',digits(r['year'])))
+                r['code']=digits(code)
+                r['year']=digits(r['year'])
+                identity=tuple(r[k] for k in ('year','discipline','circular','code'))
+            else:
+                require(code in C['items'] and C['items'][code]['unit']==r['unit'] and self.p['city']==r['city'],f'واحد، شهر یا کد ردیف {i} ناسازگار است')
+                require(date(r['rate_date'])<=date(self.p['basis']))
+                r['rate_date']=date(r['rate_date']).isoformat()
+                require(r['tax'] in ('included','excluded','exempt') and r['delivery'] in ('included','excluded','na'))
+                identity=(code,r['source'],r['rate_date'])
+            require(identity not in seen,'ردیف تکراری')
+            seen.add(identity)
+            if r['rate']: r['rate']=irr(r['rate'],'IRR')
+            require(identity not in prior or prior[identity]==r,'تعارض در نسخه فهرست بها')
+            if code in rates and r['rate'] and not official:
+                previous=rates[code]
+                change=(D(r['rate'])/D(previous['rate'])-1)*100
+                conflicts.append(dict(code=code,previous=previous['rate'],percent=money(change),flag=abs(change)>=20))
+            if digest(r) not in existing:entries.append(r)
+        token=digest([self.key,entries,conflicts])
+        if confirm:
+            require(confirm==token,'پیش‌نمایش منقضی شده است')
+            with self.db:
+                for row in entries:self.add('stage',digest(row),row)
+        return dict(token=token,entries=entries,comparison=conflicts,duplicates=len(rows)-len(entries))
+
+    def approve(self,key,review):
+        require(review.strip())
+        row=next((r for r in self.events('stage') if digest(r)==key),None)
+        require(row and row['rate'],'نیازمند استعلام')
+        if self.p['mode']=='market':
+            require(freshness(dict(C['items'][row['code']],**row),self.p['basis'])=='fresh','قدیمی - استعلام')
+        with self.db:self.add('approved',key,dict(row,review=review,version=key))
+
+    def estimate(self,lines,fees,save=False):
+        require(lines and set(fees)=={'tax','overhead','profit','discount','delivery','waste'})
+        rates={r['version']:r for r in self.events('approved')}
+        result=[]
+        for line in lines:
+            code=line['code']
+            rate=rates.get(line.get('version'))
+            require(not line.get('version') or (rate and rate['code']==code))
+            if self.p['mode']=='official':
+                require(rate)
+                item=dict(unit=rate['unit'],kind='operation',name_fa=rate['description'])
+            else:
+                require(code in C['items'])
+                item=C['items'][code]
+            q=measure(line['quantity'],line['unit'],item,line['kind'],thickness=line.get('thickness'),document=line.get('document',''),by_meter=line.get('by_meter') is True)
+            require(line['evidence'].strip())
+            result.append(dict(input=line,name=item['name_fa'],billed=str(q),unit=item['unit'],rate=rate,amount=money(q*D(rate['rate'])) if rate else None))
+        subtotal=None if any(r['amount'] is None for r in result) else sum(D(r['amount']) for r in result)
+        extra={k:str(number(v,True,0)) if v!='' else None for k,v in fees.items()}
+        total=None
+        if subtotal is not None and None not in extra.values():
+            total=subtotal+sum(D(v)*(-1 if k=='discount' else 1) for k,v in extra.items())
+            require(total>=0)
+        report=dict(profile=self.p,lines=result,fees=extra,subtotal=None if subtotal is None else str(subtotal),total=None if total is None else str(total))
+        if save:
+            with self.db:self.add('snapshot',uuid4().hex,report)
+        return report
+
+    def assembly(self,operation,components,document):
+        require(self.p['mode']=='market' and document.strip() and components)
+        service=C['items'].get(operation)
+        require(service and service['kind']=='service')
+        rates={r['version']:r for r in self.events('approved')}
+        parts=[];total=D(0);seen=set()
+        for line in components:
+            r=rates.get(line['version'])
+            require(r and r['code'] not in seen)
+            item=C['items'][r['code']]
+            require(item['kind'] in ('material','equipment','labor','transport') and item['unit']==line['unit'])
+            seen.add(r['code'])
+            n=number(line['coefficient'])
+            total+=n*D(r['rate'])
+            parts.append(dict(rate=r,coefficient=str(n)))
+        row=dict(code=operation,unit=service['unit'],components=parts,rate=money(total),scope=document,source='assembly',review=document,rate_date=self.p['basis'],currency='IRR',country='IR')
+        require(D(row['rate'])>0)
+        key=digest(row)
+        with self.db:
+            self.add('assembly',key,row)
+            self.add('approved',key,dict(row,version=key))
+        return key
