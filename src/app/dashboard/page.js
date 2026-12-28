@@ -426,6 +426,7 @@ export default function DashboardPage() {
           </LocalizedElement>
 
           <LocalizedElement as="div" className="vt-db-header__actions">
+<a href="/dashboard/iran" lang="fa" style={{background:"#ffd400",color:"#121212",padding:"10px 16px",borderRadius:24,fontWeight:700,whiteSpace:"nowrap"}}>🇮🇷 ایران</a>
             <LocalizedElement as="label" className="vt-db-search">
               <Search size={18} />
 
@@ -1019,3 +1020,4 @@ function getStatusClass(status) {
 
   return "is-planning";
 }
+

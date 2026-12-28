@@ -13,6 +13,7 @@ export default function Home() {
   return (
     <>
       <Header />
+<a href="/dashboard/iran" lang="fa" style={{position:"fixed",bottom:22,left:16,zIndex:9999,background:"#ffd400",color:"#121212",padding:"10px 16px",borderRadius:24,fontWeight:700,whiteSpace:"nowrap"}}>🇮🇷 ایران</a>
 
       <LocalizedElement as="main">
         
