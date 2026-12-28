@@ -17,7 +17,7 @@ async function bootIR(){
  })
  py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'})
  await py.loadPackage('sqlite3')
- const file=async name=>{const r=await fetch('/iran/'+name);if(!r.ok)throw Error('asset');return new Uint8Array(await r.arrayBuffer())}
+ const file=async name=>{const r=await fetch('/iran/'+name,{cache:'no-store'});if(!r.ok)throw Error('asset');return new Uint8Array(await r.arrayBuffer())}
  py.FS.writeFile('Ventra-IR.sqlite',await file('Ventra-IR.sqlite'))
  py.FS.writeFile('costs.py',await file('costs.txt'))
  py.runPython(new TextDecoder().decode(await file('adapter.txt')))
@@ -36,7 +36,7 @@ async function api(op,a={}){
  py.globals.set('input_ir',JSON.stringify({op,id:p?.id,...a}))
  const result=JSON.parse(py.runPython('run_ir(input_ir)'))
  if(result.error){alert(result.error);throw Error('input')}
- if(!saved||['new','save','approve','record','document'].includes(op)||a.confirm){
+ if(!saved||['start','new','save','approve','record','document'].includes(op)||a.confirm){
  const bytes=py.FS.readFile('iran.local.sqlite')
  await disk('readwrite',s=>s.put(bytes,'db'))
  }

@@ -1,4 +1,5 @@
 const categoriesIR={'structure':'سازه','concrete':'بتن','masonry':'دیوارچینی','electrical':'برق','finishes':'نازک‌کاری','waterproof':'عایق‌کاری','labor':'دستمزد','equipment':'ماشین‌آلات','transport':'حمل','siteworks':'عملیات کارگاه','mechanical':'تأسیسات مکانیکی','professional':'خدمات مهندسی','kg':'کیلوگرم','tonne':'تن','m':'متر','m2':'مترمربع','m3':'مترمکعب','ea':'عدد','h':'ساعت','day':'روز','bag25':'کیسه ۲۵ کیلویی','bag50':'کیسه ۵۰ کیلویی','length4m':'شاخه ۴ متری','trip':'سرویس','tonne-km':'تن کیلومتر','unknown':'نامشخص','included':'مشمول','excluded':'جدا','material_only':'فقط مصالح','factory_gate':'درب کارخانه','market':'بازار','na':'نامرتبط'}
+Object.assign(categoriesIR,{service:'خدمت',set:'مجموعه',lot:'مقطوع',litre:'لیتر','m2-month':'مترمربع در ماه',retail_ex_delivery:'خرده‌فروشی بدون حمل',warehouse:'انبار',ex_delivery:'جداگانه',labor_only:'فقط دستمزد',rental:'اجاره',exempt:'معاف',hour:'ساعت'})
 const tr=x=>categoriesIR[x]||x
 let journal=[]
 const todayIR=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tehran'})

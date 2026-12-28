@@ -113,6 +113,18 @@ def connect(folder=ROOT,initialize=True):
     db.execute("""CREATE TABLE IF NOT EXISTS ir_register (
       seq INTEGER PRIMARY KEY,project TEXT NOT NULL REFERENCES projects(id),
       kind TEXT NOT NULL,body TEXT NOT NULL,stamp TEXT DEFAULT CURRENT_TIMESTAMP)""")
+    # Only append the trusted catalog revision. Project rates and snapshots remain immutable.
+    if db.execute('PRAGMA user_version').fetchone()[0]<2:
+        with closing(sqlite3.connect(str(SEED))) as seed,db:
+            require(seed.execute("pragma application_id").fetchone()[0]==1230127665)
+            require(seed.execute("select country from identity").fetchone()[0]=='IR')
+            for table,col in [('sources','source_id'),('price_observations','observation_id')]:
+                ids={r[0] for r in db.execute('select '+col+' from '+table)}
+                for row in seed.execute('select * from '+table):
+                    if row[0] not in ids:
+                        db.execute('insert into '+table+' values('+','.join('?'*len(row))+')',row)
+            require(not db.execute('pragma foreign_key_check').fetchall())
+            db.execute('pragma user_version=2')
     def guard(op,table,*args):
         if op in (sqlite3.SQLITE_ATTACH,sqlite3.SQLITE_DETACH,sqlite3.SQLITE_UPDATE,sqlite3.SQLITE_DELETE) or (op==sqlite3.SQLITE_INSERT and table not in ('projects','events','ir_register')):return sqlite3.SQLITE_DENY
         return sqlite3.SQLITE_OK
